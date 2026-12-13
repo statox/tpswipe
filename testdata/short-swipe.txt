@@ -1,0 +1,5 @@
+-event4   DEVICE_ADDED            VEN_04F3:00 04F3:31D1 Touchpad    seat0 default group1  cap:pg
+ event4   GESTURE_SWIPE_BEGIN     +1.000s	3
+ event4   GESTURE_SWIPE_UPDATE    +1.010s	3  5.00/ 2.50 ( 5.00/ 2.50 unaccelerated)
+ event4   GESTURE_SWIPE_UPDATE    +1.020s	3  5.00/ 2.50 ( 5.00/ 2.50 unaccelerated)
+ event4   GESTURE_SWIPE_END       +1.030s	3
