@@ -96,6 +96,8 @@ Description=tpswipe touchpad gestures
 ExecStart=%h/.bin/tpswipe serve
 Restart=on-failure
 RestartSec=2
+# SIGTERM only tpswipe, so it can let running actions finish before exiting
+KillMode=mixed
 
 [Install]
 WantedBy=default.target
@@ -108,3 +110,11 @@ imported first. Add this to your i3 config:
 ```
 exec --no-startup-id systemctl --user import-environment DISPLAY XAUTHORITY && systemctl --user restart tpswipe
 ```
+
+Anything an action leaves running stays in the `tpswipe.service` cgroup and is
+killed when the service stops or restarts. Launch long-lived programs outside
+it, for example `"swipe3_n": "i3-msg exec firefox"` or
+`systemd-run --user --scope firefox`.
+
+On stop, tpswipe waits up to 2 × `action_timeout` for running actions. Keep
+`action_timeout` well under half of systemd's `TimeoutStopSec` (default 90s).
