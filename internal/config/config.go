@@ -35,7 +35,10 @@ const (
 	defaultActionTimeout = 5 * time.Second
 )
 
-var actionKeys = []string{"swipe3_n", "swipe3_e", "swipe3_s", "swipe3_w"}
+var actionKeys = []string{
+	"swipe3_n", "swipe3_e", "swipe3_s", "swipe3_w",
+	"swipe4_n", "swipe4_e", "swipe4_s", "swipe4_w",
+}
 
 type raw struct {
 	Device        string            `json:"device"`

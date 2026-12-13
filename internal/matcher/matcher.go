@@ -25,10 +25,12 @@ type Match struct {
 	Direction Direction
 }
 
-// Name is the config key for the gesture, e.g. "swipe3_n".
+// Name is the config key for the gesture, e.g. "swipe3_n" or "swipe4_e".
 func (m Match) Name() string { return fmt.Sprintf("swipe%d_%s", m.Fingers, m.Direction) }
 
-const fingers = 3
+// accepted lists the finger counts that can form a gesture. Two-finger
+// movement is scrolling and never matches.
+var accepted = map[int]bool{3: true, 4: true}
 
 // Matcher accumulates one swipe at a time.
 type Matcher struct {
@@ -38,7 +40,7 @@ type Matcher struct {
 	dx, dy      float64
 }
 
-// New returns a Matcher for 3-finger swipes of at least minDistance
+// New returns a Matcher for 3- and 4-finger swipes of at least minDistance
 // unaccelerated units.
 func New(minDistance float64) *Matcher { return &Matcher{minDistance: minDistance} }
 
@@ -71,12 +73,12 @@ func (m *Matcher) end(e input.Event) (Match, bool, string) {
 		return Match{}, false, "end without begin"
 	case e.Cancelled:
 		return Match{}, false, "cancelled"
-	case m.fingers != fingers:
+	case !accepted[m.fingers]:
 		return Match{}, false, fmt.Sprintf("fingers=%d", m.fingers)
 	case dist < m.minDistance:
 		return Match{}, false, fmt.Sprintf("distance %.1f < %g", dist, m.minDistance)
 	}
-	return Match{Fingers: fingers, Direction: direction(m.dx, m.dy)}, true, ""
+	return Match{Fingers: m.fingers, Direction: direction(m.dx, m.dy)}, true, ""
 }
 
 // direction picks the dominant axis; ties go to the vertical axis.

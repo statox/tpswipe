@@ -51,6 +51,38 @@ func TestFeedDirections(t *testing.T) {
 	}
 }
 
+func TestFeedFourFingerDirections(t *testing.T) {
+	tests := []struct {
+		dx, dy float64
+		want   string
+	}{
+		{25.7, -221.8, "swipe4_n"},
+		{148.4, 26.7, "swipe4_e"},
+		{-23.5, 207.9, "swipe4_s"},
+		{-173.8, -69.9, "swipe4_w"},
+	}
+	for _, tt := range tests {
+		names, _ := feedAll(New(50), swipe(4, tt.dx, tt.dy, false))
+		if !slices.Equal(names, []string{tt.want}) {
+			t.Errorf("(%v,%v): got %v, want [%s]", tt.dx, tt.dy, names, tt.want)
+		}
+	}
+}
+
+// Each swipe is judged by the finger count of its own BEGIN.
+func TestFeedFingerCountFromBegin(t *testing.T) {
+	events := []input.Event{
+		{Kind: input.SwipeBegin, Fingers: 3},
+		{Kind: input.SwipeUpdate, Fingers: 3, Dy: -200},
+		{Kind: input.SwipeBegin, Fingers: 4},
+		{Kind: input.SwipeUpdate, Fingers: 4, Dx: 150},
+		{Kind: input.SwipeEnd, Fingers: 4},
+	}
+	if names, _ := feedAll(New(50), events); !slices.Equal(names, []string{"swipe4_e"}) {
+		t.Errorf("got %v, want [swipe4_e]", names)
+	}
+}
+
 func TestFeedTieIsVertical(t *testing.T) {
 	if names, _ := feedAll(New(50), swipe(3, 40, -40, false)); !slices.Equal(names, []string{"swipe3_n"}) {
 		t.Errorf("(40,-40): got %v, want [swipe3_n]", names)
@@ -68,6 +100,7 @@ func TestFeedNoMatch(t *testing.T) {
 	}{
 		{"cancelled", swipe(3, 0, -200, true), "cancelled"},
 		{"two fingers", swipe(2, 0, -200, false), "fingers=2"},
+		{"five fingers", swipe(5, 0, -200, false), "fingers=5"},
 		{"too short", swipe(3, 20, 20, false), "distance 28.3 < 50"},
 		{"orphan end", []input.Event{{Kind: input.SwipeEnd, Fingers: 3}}, "end without begin"},
 	}
