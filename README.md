@@ -1,6 +1,6 @@
 # tpswipe
 
-Runs a shell command when you do a 3-finger swipe (north, east, south, west) on
+Runs a shell command when you do a 3- or 4-finger swipe (north, east, south, west) on
 a touchpad. It reads `libinput debug-events`, so it needs read access to the
 touchpad device only - not the `input` group, and not root. Go standard library
 only.
@@ -60,7 +60,8 @@ ln -s "$PWD/dist/tpswipe" ~/.bin/tpswipe
     "swipe3_n": "i3-msg workspace prev",
     "swipe3_e": "i3-msg workspace next",
     "swipe3_s": "~/bin/my-script.sh down",
-    "swipe3_w": "i3-msg workspace prev"
+    "swipe3_w": "i3-msg workspace prev",
+    "swipe4_e": "i3-msg move container to workspace next"
   }
 }
 ```
@@ -71,7 +72,7 @@ ln -s "$PWD/dist/tpswipe" ~/.bin/tpswipe
 | `libinput_path` | Optional. Default `libinput`. |
 | `min_distance` | Optional, > 0. Default `50` (libinput unaccelerated units; real swipes measure ~150-220). |
 | `action_timeout` | Optional Go duration, > 0. Default `5s`. |
-| `actions` | Required, at least one. Keys: `swipe3_n`, `swipe3_e`, `swipe3_s`, `swipe3_w`. Values: non-empty shell commands run with `sh -c`. |
+| `actions` | Required, at least one. Keys: `swipe3_n`, `swipe3_e`, `swipe3_s`, `swipe3_w` (3 fingers) and `swipe4_n`, `swipe4_e`, `swipe4_s`, `swipe4_w` (4 fingers); one `min_distance` applies to both. Values: non-empty shell commands run with `sh -c`. |
 
 Unknown fields are rejected, and every problem is reported at once. Actions run
 one at a time, in swipe order. Up to 8 can wait in the queue, and further swipes
@@ -127,7 +128,7 @@ for_window [class="tpswipe"] floating enable
 Manual check:
 1. Run `tpswipe live`: a black window appears with `last match: -`.
 2. Touch the pad: one dot per finger, following your fingers.
-3. Make a 3-finger swipe: the text updates to `last match: <name> (#<count>)`.
+3. Make a 3- or 4-finger swipe: the text updates to `last match: <name> (#<count>)`.
    Names without a configured action get ` - no action` appended.
 4. Press any non-modifier key: the window closes and the command exits 0.
 5. With `serve` running meanwhile, its actions keep working.
