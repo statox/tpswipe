@@ -2,6 +2,8 @@ package actions
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -38,5 +40,23 @@ func TestShellRunnerBackgroundChildDoesNotBlock(t *testing.T) {
 	}
 	if d := time.Since(start); d > 1500*time.Millisecond {
 		t.Errorf("took %v, want < 1.5s", d)
+	}
+}
+
+func TestShellRunnerBackgroundChildSurvivesWrites(t *testing.T) {
+	marker := filepath.Join(t.TempDir(), "alive")
+	cmd := "(sleep 0.8; echo warning >&2; echo out; sleep 0.2; touch " + marker + ") &"
+	if _, err := (ShellRunner{}).Run(context.Background(), cmd); err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(3 * time.Second)
+	for {
+		if _, err := os.Stat(marker); err == nil {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("backgrounded child died after writing output")
+		}
+		time.Sleep(50 * time.Millisecond)
 	}
 }
