@@ -64,8 +64,11 @@ func setup(t *testing.T, fixture string, configJSON string) env {
 
 	if configJSON == "" {
 		var actions []string
-		for _, d := range []string{"n", "e", "s", "w"} {
-			actions = append(actions, fmt.Sprintf(`"swipe3_%s":"echo swipe3_%s >> %s"`, d, d, e.outFile))
+		for _, f := range []string{"3", "4"} {
+			for _, d := range []string{"n", "e", "s", "w"} {
+				name := "swipe" + f + "_" + d
+				actions = append(actions, fmt.Sprintf(`%q:"echo %s >> %s"`, name, name, e.outFile))
+			}
 		}
 		configJSON = fmt.Sprintf(`{"device":%q,"actions":{%s}}`, device, strings.Join(actions, ","))
 	}
@@ -120,6 +123,18 @@ func TestServeHostCapture(t *testing.T) {
 		t.Errorf("exit = %d, want 1 (stream ended)\n%s", code, stderr)
 	}
 	want := []string{"swipe3_n", "swipe3_e", "swipe3_s", "swipe3_w"}
+	if got := e.actionsRun(); !slices.Equal(got, want) {
+		t.Errorf("actions = %v, want %v\n%s", got, want, stderr)
+	}
+}
+
+func TestServeFourFingerCapture(t *testing.T) {
+	e := setup(t, "host-capture-4f.txt", "")
+	code, stderr := e.run(t, "serve", "--config", e.config)
+	if code != 1 {
+		t.Errorf("exit = %d, want 1 (stream ended)\n%s", code, stderr)
+	}
+	want := []string{"swipe4_n", "swipe4_e", "swipe4_s", "swipe4_w"}
 	if got := e.actionsRun(); !slices.Equal(got, want) {
 		t.Errorf("actions = %v, want %v\n%s", got, want, stderr)
 	}

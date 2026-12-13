@@ -130,8 +130,10 @@ func TestFeedBeginWhileOpenRestarts(t *testing.T) {
 	}
 }
 
-func TestFeedHostCapture(t *testing.T) {
-	f, err := os.Open("../../testdata/host-capture.txt")
+// captureMatches replays a recorded libinput capture through New(50).
+func captureMatches(t *testing.T, path string) []string {
+	t.Helper()
+	f, err := os.Open(path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -144,8 +146,19 @@ func TestFeedHostCapture(t *testing.T) {
 		}
 	}
 	names, _ := feedAll(New(50), events)
+	return names
+}
+
+func TestFeedHostCapture(t *testing.T) {
 	want := []string{"swipe3_n", "swipe3_e", "swipe3_s", "swipe3_w"}
-	if !slices.Equal(names, want) {
-		t.Errorf("got %v, want %v", names, want)
+	if got := captureMatches(t, "../../testdata/host-capture.txt"); !slices.Equal(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+}
+
+func TestFeedHostCapture4f(t *testing.T) {
+	want := []string{"swipe4_n", "swipe4_e", "swipe4_s", "swipe4_w"}
+	if got := captureMatches(t, "../../testdata/host-capture-4f.txt"); !slices.Equal(got, want) {
+		t.Errorf("got %v, want %v", got, want)
 	}
 }
