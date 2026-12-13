@@ -8,9 +8,13 @@ import (
 	"io"
 	"log/slog"
 	"os"
+	"path/filepath"
 
 	"tpswipe/internal/config"
+	"tpswipe/internal/display"
+	"tpswipe/internal/display/x11"
 	"tpswipe/internal/input"
+	"tpswipe/internal/live"
 	"tpswipe/internal/service"
 )
 
@@ -22,6 +26,7 @@ const usage = `usage: tpswipe <command> [flags]
 commands:
   serve   [--config PATH] [-v]   run the daemon in the foreground
   check   [--config PATH] [-v]   validate config and input availability
+  live    [--config PATH] [-v]   show touches and matches in a window
   version                        print the version
 `
 
@@ -41,7 +46,7 @@ func Run(args []string, stdout, stderr io.Writer) int {
 	case "version":
 		fmt.Fprintf(stdout, "tpswipe %s\n", Version)
 		return exitOK
-	case "serve", "check":
+	case "serve", "check", "live":
 	default:
 		fmt.Fprintf(stderr, "unknown command %q\n%s", args[0], usage)
 		return exitUsage
@@ -64,7 +69,29 @@ func Run(args []string, stdout, stderr io.Writer) int {
 	if args[0] == "check" {
 		return check(cfg, stdout, stderr)
 	}
-	return serve(cfg, newLogger(stderr, *verbose))
+	log := newLogger(stderr, *verbose)
+	if args[0] == "live" {
+		return runLive(cfg, log, stderr)
+	}
+	return serve(cfg, log)
+}
+
+func runLive(cfg config.Config, log *slog.Logger, stderr io.Writer) int {
+	disp := os.Getenv("DISPLAY")
+	if disp == "" {
+		fmt.Fprintln(stderr, "DISPLAY is not set")
+		return exitUsage
+	}
+	xauth := os.Getenv("XAUTHORITY")
+	if xauth == "" {
+		xauth = filepath.Join(os.Getenv("HOME"), ".Xauthority")
+	}
+	deps := live.Deps{Display: func() (display.Display, error) { return x11.Open(disp, xauth, "tpswipe") }}
+	if err := live.Run(context.Background(), cfg, log, deps); err != nil {
+		log.Error("tpswipe live failed", "error", err)
+		return exitFailure
+	}
+	return exitOK
 }
 
 func loadConfig(path string) (config.Config, error) {
