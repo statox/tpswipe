@@ -82,3 +82,26 @@ func TestRunCheckUnavailable(t *testing.T) {
 		t.Errorf("code=%d stderr=%q", code, errOut)
 	}
 }
+
+func TestRunLiveNoDisplay(t *testing.T) {
+	t.Setenv("DISPLAY", "")
+	path := writeFile(t, filepath.Join(t.TempDir(), "c.json"), validConfig(t, ""), 0o644)
+	code, _, stderr := run("live", "--config", path)
+	if code != 2 || !strings.Contains(stderr, "DISPLAY is not set") {
+		t.Fatalf("code=%d stderr=%q", code, stderr)
+	}
+}
+
+func TestRunLiveInvalidConfig(t *testing.T) {
+	path := writeFile(t, filepath.Join(t.TempDir(), "c.json"), `{}`, 0o644)
+	if code, _, _ := run("live", "--config", path); code != 2 {
+		t.Fatalf("code=%d", code)
+	}
+}
+
+func TestRunUsageMentionsLive(t *testing.T) {
+	_, _, stderr := run()
+	if !strings.Contains(stderr, "live") {
+		t.Fatalf("stderr=%q", stderr)
+	}
+}
