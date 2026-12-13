@@ -8,3 +8,16 @@ run = "go test -race ./..."
 [tasks.lint]
 description = "Check formatting and run go vet"
 run = 'test -z "$(gofmt -l .)" && go vet ./...'
+
+[tasks.build]
+description = "Build bin/tpswipe"
+run = 'go build -ldflags "-X tpswipe/internal/cli.Version=${VERSION:-dev}" -o bin/tpswipe ./cmd/tpswipe'
+
+[tasks.run]
+description = "Run tpswipe from source, e.g. mise run run -- serve -v"
+run = "go run ./cmd/tpswipe"
+
+[tasks.package]
+description = "Build a static linux/amd64 binary at dist/tpswipe"
+env = { CGO_ENABLED = "0", GOOS = "linux", GOARCH = "amd64" }
+run = 'go build -trimpath -ldflags "-s -w -X tpswipe/internal/cli.Version=${VERSION:-dev}" -o dist/tpswipe ./cmd/tpswipe'
