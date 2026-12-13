@@ -19,6 +19,33 @@ only.
   Find your touchpad's name and device with `sudo libinput list-devices`, then
   `sudo udevadm control --reload && sudo udevadm trigger` and log in again.
 
+## Install
+
+From a GitHub release (Linux amd64, static binary):
+
+```sh
+VERSION=v0.2.0
+gh release download "$VERSION" -R statox/tpswipe -p 'tpswipe-linux-amd64*'
+sha256sum -c tpswipe-linux-amd64.sha256
+chmod +x tpswipe-linux-amd64
+mv tpswipe-linux-amd64 ~/.bin/tpswipe
+tpswipe version
+```
+
+Without `gh`, download both files from
+https://github.com/statox/tpswipe/releases, for example with
+`curl -LO https://github.com/statox/tpswipe/releases/download/$VERSION/tpswipe-linux-amd64`
+(and the same for `.sha256`), then run the same last four commands. To upgrade,
+repeat with the new version and restart the service
+(`systemctl --user restart tpswipe`).
+
+From source (needs [mise](https://mise.jdx.dev)):
+
+```sh
+VERSION=0.2.0 mise run package
+ln -s "$PWD/dist/tpswipe" ~/.bin/tpswipe
+```
+
 ## Config
 
 `$XDG_CONFIG_HOME/tpswipe/config.json` (default `~/.config/tpswipe/config.json`):
@@ -117,19 +144,31 @@ Tooling is pinned with [mise](https://mise.jdx.dev):
 | `mise run run -- serve -v` | run from source |
 | `VERSION=0.1.0 mise run package` | static `dist/tpswipe` |
 
-Releases are built by GitHub Actions (`.github/workflows/release.yml`): pushing
-a `v*` tag runs lint and tests, then publishes `tpswipe-linux-amd64` and its
-`.sha256` on the release page.
+## Publishing a release
 
-```sh
-git tag v0.2.0 && git push origin main v0.2.0
-```
+Releases are built by GitHub Actions (`.github/workflows/release.yml`), never
+from a local machine:
 
-Install it by symlinking the packaged binary:
+1. Make sure `main` is green locally: `mise run lint && mise run test`.
+2. Pick the next version (semver, e.g. `v0.2.1`) and tag the commit on `main`:
 
-```sh
-ln -s "$PWD/dist/tpswipe" ~/.bin/tpswipe
-```
+   ```sh
+   git switch main && git pull
+   git tag -a v0.2.1 -m "tpswipe v0.2.1"
+   git push origin main v0.2.1
+   ```
+
+3. The tag push starts the `release` workflow. It installs the toolchain from
+   `mise.toml`, runs lint and tests, builds a static binary with
+   `VERSION=0.2.1`, and creates the GitHub release with
+   `tpswipe-linux-amd64`, its `tpswipe-linux-amd64.sha256` and generated
+   notes. If lint or tests fail, nothing is published.
+4. Follow it with `gh run watch -R statox/tpswipe`, then check the release
+   page: https://github.com/statox/tpswipe/releases
+
+To redo a failed release, fix the problem on `main`, delete the tag
+(`git push origin :refs/tags/v0.2.1 && git tag -d v0.2.1`) and tag again. Once a
+release is published, don't reuse its version: publish a new one.
 
 ## Running under systemd (i3)
 
