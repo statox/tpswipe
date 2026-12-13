@@ -78,11 +78,16 @@ tpswipe live [--config PATH] [-v]
 ```
 
 It reads the device directly (the same udev rule as `serve`) and shows matches
-only. It never runs actions. It needs `DISPLAY` (and `XAUTHORITY` if your X
-server uses a cookie).
+only. It never runs actions. It needs `DISPLAY`. The X cookie is read from
+`$XAUTHORITY`, falling back to `~/.Xauthority`; without a matching cookie it
+connects without authentication.
+
+Fingers already resting on the touchpad when `live` starts appear once they
+are lifted and touch the pad again. Modifier keys alone (Super, Shift, Ctrl,
+Alt) don't close the window, so i3 shortcuts keep working while it has focus.
 
 Exit codes:
-- `0`: window closed, any key pressed, or SIGINT/SIGTERM.
+- `0`: window closed, any non-modifier key pressed, or SIGINT/SIGTERM.
 - `1`: runtime failure (touch device or libinput ended, X connection lost).
 - `2`: config error, or `DISPLAY` unset.
 
@@ -97,7 +102,7 @@ Manual check:
 2. Touch the pad: one dot per finger, following your fingers.
 3. Make a 3-finger swipe: the text updates to `last match: <name> (#<count>)`.
    Names without a configured action get ` - no action` appended.
-4. Press any key: the window closes and the command exits 0.
+4. Press any non-modifier key: the window closes and the command exits 0.
 5. With `serve` running meanwhile, its actions keep working.
 
 ## Development
