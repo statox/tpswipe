@@ -117,6 +117,14 @@ Tooling is pinned with [mise](https://mise.jdx.dev):
 | `mise run run -- serve -v` | run from source |
 | `VERSION=0.1.0 mise run package` | static `dist/tpswipe` |
 
+Releases are built by GitHub Actions (`.github/workflows/release.yml`): pushing
+a `v*` tag runs lint and tests, then publishes `tpswipe-linux-amd64` and its
+`.sha256` on the release page.
+
+```sh
+git tag v0.2.0 && git push origin main v0.2.0
+```
+
 Install it by symlinking the packaged binary:
 
 ```sh

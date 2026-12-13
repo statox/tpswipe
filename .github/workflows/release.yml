@@ -1,0 +1,41 @@
+# Builds, tests and publishes tpswipe when a version tag is pushed:
+#   git tag v0.2.0 && git push origin v0.2.0
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      MISE_TRUSTED_CONFIG_PATHS: ${{ github.workspace }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: jdx/mise-action@v5
+
+      - name: Lint
+        run: mise run lint
+
+      - name: Test
+        run: mise run test
+
+      - name: Package
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}" mise run package
+          mv dist/tpswipe dist/tpswipe-linux-amd64
+          (cd dist && sha256sum tpswipe-linux-amd64 > tpswipe-linux-amd64.sha256)
+          ./dist/tpswipe-linux-amd64 version
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            dist/tpswipe-linux-amd64 dist/tpswipe-linux-amd64.sha256 \
+            --title "$GITHUB_REF_NAME" --generate-notes --verify-tag
