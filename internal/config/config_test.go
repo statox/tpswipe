@@ -66,7 +66,8 @@ func TestParseInvalid(t *testing.T) {
 		{"bad timeout", `{"device":"/d","action_timeout":"abc",` + actions + `}`, "action_timeout"},
 		{"zero timeout", `{"device":"/d","action_timeout":"0s",` + actions + `}`, "action_timeout must be > 0"},
 		{"no actions", `{"device":"/d"}`, "at least one action"},
-		{"unknown action", `{"device":"/d","actions":{"swipe4_n":"true"}}`, `unknown action "swipe4_n"`},
+		{"unknown action", `{"device":"/d","actions":{"swipe5_n":"true"}}`, `unknown action "swipe5_n"`},
+		{"valid keys listed", `{"device":"/d","actions":{"swipe5_n":"true"}}`, "swipe4_w"},
 		{"empty action", `{"device":"/d","actions":{"swipe3_n":"  "}}`, `action "swipe3_n" is empty`},
 	}
 	for _, tt := range tests {
@@ -76,6 +77,28 @@ func TestParseInvalid(t *testing.T) {
 				t.Fatalf("err = %v, want it to contain %q", err, tt.want)
 			}
 		})
+	}
+}
+
+func TestParseFourFingerActions(t *testing.T) {
+	var actions []string
+	for _, f := range []string{"3", "4"} {
+		for _, d := range []string{"n", "e", "s", "w"} {
+			actions = append(actions, `"swipe`+f+`_`+d+`":"true"`)
+		}
+	}
+	cfg, err := Parse(strings.NewReader(`{"device":"/d","actions":{` + strings.Join(actions, ",") + `}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cfg.Actions) != 8 {
+		t.Errorf("actions = %d, want 8", len(cfg.Actions))
+	}
+}
+
+func TestParseOnlyFourFingerActions(t *testing.T) {
+	if _, err := Parse(strings.NewReader(`{"device":"/d","actions":{"swipe4_n":"true"}}`)); err != nil {
+		t.Errorf("unexpected error: %v", err)
 	}
 }
 
