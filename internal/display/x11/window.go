@@ -26,6 +26,7 @@ type Window struct {
 	conn                    net.Conn
 	win, font, white, black uint32
 	deleteAtom              uint32
+	modifiers               map[uint8]bool // keycodes bound to modifiers; read-only after setup
 
 	mu     sync.Mutex // guards writes to conn, w, h, scene and dots
 	w, h   int
@@ -121,6 +122,9 @@ func setup(conn net.Conn, authName, authData, title string) (*Window, error) {
 	if w.deleteAtom, err = internAtom(conn, "WM_DELETE_WINDOW"); err != nil {
 		return nil, err
 	}
+	if w.modifiers, err = modifierKeycodes(conn); err != nil {
+		return nil, err
+	}
 
 	mask := uint32(maskKeyPress | maskExposure | maskStructureNotify)
 	var b []byte
@@ -151,6 +155,30 @@ func internAtom(conn net.Conn, name string) (uint32, error) {
 		return 0, fmt.Errorf("x11: intern %s: X error %d on request %d", name, e.errCode, e.errMajor)
 	}
 	return le.Uint32(r[8:]), nil
+}
+
+// modifierKeycodes sends GetModifierMapping and reads its reply
+// synchronously, returning the keycodes bound to modifiers.
+func modifierKeycodes(conn net.Conn) (map[uint8]bool, error) {
+	if _, err := conn.Write(encodeGetModifierMapping()); err != nil {
+		return nil, fmt.Errorf("x11: get modifier mapping: %w", err)
+	}
+	r := make([]byte, 32)
+	if _, err := io.ReadFull(conn, r); err != nil {
+		return nil, fmt.Errorf("x11: get modifier mapping: %w", err)
+	}
+	if e := decodeEvent([32]byte(r)); e.kind != kindReply {
+		return nil, fmt.Errorf("x11: get modifier mapping: X error %d on request %d", e.errCode, e.errMajor)
+	}
+	n := le.Uint32(r[4:]) // extra length in 4-byte units
+	if n > 8*255/4 {
+		return nil, fmt.Errorf("x11: get modifier mapping: reply too long (%d units)", n)
+	}
+	r = append(r, make([]byte, 4*int(n))...)
+	if _, err := io.ReadFull(conn, r[32:]); err != nil {
+		return nil, fmt.Errorf("x11: get modifier mapping: %w", err)
+	}
+	return parseModifierMapping(r)
 }
 
 // finish records the cause (nil for a user close) and closes done. Only the
@@ -187,6 +215,11 @@ func (w *Window) read() {
 				}
 			}
 		case kindKeyPress:
+			// Modifiers alone (e.g. the i3 Mod key) reach the focused
+			// window; only other keys close it.
+			if w.modifiers[e.detail] {
+				continue
+			}
 			w.finish(nil)
 			return
 		case kindClientMessage:

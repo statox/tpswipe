@@ -250,7 +250,7 @@ func TestDecodeEvent(t *testing.T) {
 	var errEv, reply, key, expose, configure, client, sent [32]byte
 	errEv[0], errEv[1], errEv[10] = 0, 3, 55
 	reply[0] = 1
-	key[0] = 2
+	key[0], key[1] = 2, 38
 	expose[0] = 12
 	configure[0] = 22
 	le.PutUint16(configure[20:], 800)
@@ -267,7 +267,7 @@ func TestDecodeEvent(t *testing.T) {
 	}{
 		{"error", errEv, event{kind: 0, errCode: 3, errMajor: 55}},
 		{"reply", reply, event{kind: 1}},
-		{"KeyPress", key, event{kind: 2}},
+		{"KeyPress", key, event{kind: 2, detail: 38}},
 		{"Expose", expose, event{kind: 12}},
 		{"ConfigureNotify", configure, event{kind: 22, width: 800, height: 600}},
 		{"ClientMessage", client, event{kind: 33, atom: 0x123}},
@@ -279,5 +279,59 @@ func TestDecodeEvent(t *testing.T) {
 				t.Errorf("decodeEvent = %+v, want %+v", got, tt.want)
 			}
 		})
+	}
+}
+
+// buildModifierMappingReply returns a GetModifierMapping reply with n
+// keycodes per modifier, filling slots in order from keycodes (the rest 0).
+func buildModifierMappingReply(n int, keycodes ...uint8) []byte {
+	b := make([]byte, 32+8*n)
+	b[0], b[1] = kindReply, uint8(n)
+	le.PutUint32(b[4:], uint32(2*n))
+	copy(b[32:], keycodes)
+	return b
+}
+
+func TestEncodeGetModifierMapping(t *testing.T) {
+	if got, want := encodeGetModifierMapping(), []byte{119, 0, 1, 0}; !bytes.Equal(got, want) {
+		t.Errorf("encodeGetModifierMapping = % x, want % x", got, want)
+	}
+}
+
+func TestParseModifierMapping(t *testing.T) {
+	// Shift: [50, 0], Lock: [0, 0], Control: [0, 0], Mod1..Mod3: unused,
+	// Mod4: [133, 0].
+	reply := buildModifierMappingReply(2)
+	reply[32] = 50
+	reply[32+6*2] = 133
+	set, err := parseModifierMapping(reply)
+	if err != nil {
+		t.Fatalf("parseModifierMapping: %v", err)
+	}
+	if !set[50] || !set[133] {
+		t.Errorf("set = %v, want 50 and 133", set)
+	}
+	if set[0] {
+		t.Errorf("set contains unused keycode 0")
+	}
+	if len(set) != 2 {
+		t.Errorf("set = %v, want exactly 2 keycodes", set)
+	}
+}
+
+func TestParseModifierMappingTruncated(t *testing.T) {
+	full := buildModifierMappingReply(2, 50, 62)
+	for _, cut := range []int{0, 1, 31, 32, 47} {
+		if _, err := parseModifierMapping(full[:cut]); err == nil {
+			t.Errorf("parseModifierMapping(first %d bytes) succeeded, want error", cut)
+		}
+	}
+}
+
+func TestParseModifierMappingNotReply(t *testing.T) {
+	b := buildModifierMappingReply(2, 50)
+	b[0] = kindError
+	if _, err := parseModifierMapping(b); err == nil {
+		t.Error("parseModifierMapping(error) succeeded, want error")
 	}
 }

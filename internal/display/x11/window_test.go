@@ -53,22 +53,22 @@ func waitDone(t *testing.T, w *Window) {
 
 func TestOpenSendsWindowSetup(t *testing.T) {
 	_, srv := openFake(t)
-	want := []uint8{16, 16, 1, 18, 18, 18, 45, 55, 55, 8}
+	want := []uint8{16, 16, 119, 1, 18, 18, 18, 45, 55, 55, 8}
 	rs := srv.waitFor(t, "setup requests", func(rs []req) bool { return len(rs) >= len(want) })
 	if got := ops(rs[:len(want)]); !slices.Equal(got, want) {
 		t.Fatalf("opcodes = %v, want %v", got, want)
 	}
-	if !bytes.Contains(rs[4].body, []byte("tpswipe\x00tpswipe\x00")) {
-		t.Errorf("WM_CLASS body = %q", rs[4].body)
+	if !bytes.Contains(rs[5].body, []byte("tpswipe\x00tpswipe\x00")) {
+		t.Errorf("WM_CLASS body = %q", rs[5].body)
 	}
-	if !bytes.Contains(rs[3].body, []byte("tpswipe")) {
-		t.Errorf("WM_NAME body = %q", rs[3].body)
+	if !bytes.Contains(rs[4].body, []byte("tpswipe")) {
+		t.Errorf("WM_NAME body = %q", rs[4].body)
 	}
 	// WM_PROTOCOLS (atom 100) = [WM_DELETE_WINDOW (atom 101)].
-	if p := rs[5].body; le.Uint32(p[8:]) != 100 || le.Uint32(p[24:]) != 101 {
+	if p := rs[6].body; le.Uint32(p[8:]) != 100 || le.Uint32(p[24:]) != 101 {
 		t.Errorf("WM_PROTOCOLS property = % x", p)
 	}
-	if wid := le.Uint32(rs[2].body[4:]); wid != 0x200001 {
+	if wid := le.Uint32(rs[3].body[4:]); wid != 0x200001 {
 		t.Errorf("window id = %#x, want 0x200001", wid)
 	}
 }
@@ -137,6 +137,24 @@ func TestWindowKeyPressClosesWithoutError(t *testing.T) {
 	}
 	if err := w.Show(display.Scene{}); err != nil {
 		t.Errorf("Show after close = %v, want nil", err)
+	}
+}
+
+func TestWindowModifierKeyDoesNotClose(t *testing.T) {
+	w, srv := openFake(t)
+	var mod, key [32]byte
+	mod[0], mod[1] = kindKeyPress, 133 // Super_L, a modifier in the fake mapping
+	srv.Send(mod)
+	select {
+	case <-w.Done():
+		t.Fatal("Done closed by a modifier key press")
+	case <-time.After(50 * time.Millisecond):
+	}
+	key[0], key[1] = kindKeyPress, 38 // 'a'
+	srv.Send(key)
+	waitDone(t, w)
+	if err := w.Close(); err != nil {
+		t.Errorf("Close = %v, want nil", err)
 	}
 }
 

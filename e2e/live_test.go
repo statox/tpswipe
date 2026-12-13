@@ -21,6 +21,8 @@ const (
 	opPolyFillArc = 71
 	opImageText8  = 76
 	opInternAtom  = 16
+
+	opGetModifierMapping = 119
 )
 
 var le = bin.LittleEndian
@@ -33,7 +35,7 @@ type xreq struct {
 }
 
 // fakeX is a minimal X server: it accepts one connection, answers the setup
-// and InternAtom requests and records every request.
+// InternAtom and GetModifierMapping requests and records every request.
 type fakeX struct {
 	mu   sync.Mutex
 	reqs []xreq
@@ -157,6 +159,17 @@ func (s *fakeX) serve(c net.Conn) {
 			le.PutUint32(r[8:], atom)
 			atom++
 			c.Write(r[:])
+		}
+		if h[0] == opGetModifierMapping {
+			// Two keycodes per modifier: Shift = [Shift_L (50)], Mod4 =
+			// [Super_L (133)], every other slot unused.
+			r := make([]byte, 32+8*2)
+			r[0], r[1] = 1, 2
+			le.PutUint16(r[2:], seq)
+			le.PutUint32(r[4:], 8*2/4)
+			r[32] = 50
+			r[32+6*2] = 133
+			c.Write(r)
 		}
 		s.mu.Unlock()
 	}

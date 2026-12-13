@@ -17,8 +17,8 @@ type req struct {
 }
 
 // fakeServer is a minimal X server on a unix socket. It accepts one
-// connection, answers the setup and InternAtom (atoms 100, 101, ...), and
-// records every request.
+// connection, answers the setup, InternAtom (atoms 100, 101, ...) and
+// GetModifierMapping (fakeModifierMapping), and records every request.
 type fakeServer struct {
 	ln        net.Listener
 	connected chan struct{}
@@ -30,6 +30,16 @@ type fakeServer struct {
 }
 
 var fakeSetup = setupInfo{idBase: 0x200000, idMask: 0x1fffff, root: 0x100, white: 0xffffff, black: 0, rootDepth: 24, rootVisual: 0x21}
+
+// fakeModifierMapping is the GetModifierMapping reply body after the 32-byte
+// header: two keycodes per modifier, Shift = [Shift_L (50)], Mod4 =
+// [Super_L (133)], every other slot unused.
+var fakeModifierMapping = func() []byte {
+	b := make([]byte, 8*2)
+	b[0] = 50    // Shift
+	b[6*2] = 133 // Mod4
+	return b
+}()
 
 func newFakeServer(t *testing.T) (string, *fakeServer) {
 	t.Helper()
@@ -94,6 +104,13 @@ func (s *fakeServer) serve() {
 			le.PutUint32(r[8:], atom)
 			atom++
 			c.Write(r[:])
+		}
+		if h[0] == opGetModifierMapping {
+			r := make([]byte, 32, 32+len(fakeModifierMapping))
+			r[0], r[1] = kindReply, uint8(len(fakeModifierMapping)/8)
+			le.PutUint16(r[2:], seq)
+			le.PutUint32(r[4:], uint32(len(fakeModifierMapping)/4))
+			c.Write(append(r, fakeModifierMapping...))
 		}
 		s.mu.Unlock()
 	}

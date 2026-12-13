@@ -11,15 +11,16 @@ var le = binary.LittleEndian
 
 // Request opcodes.
 const (
-	opCreateWindow      = 1
-	opMapWindow         = 8
-	opInternAtom        = 16
-	opChangeProperty    = 18
-	opOpenFont          = 45
-	opCreateGC          = 55
-	opPolyFillRectangle = 70
-	opPolyFillArc       = 71
-	opImageText8        = 76
+	opCreateWindow       = 1
+	opMapWindow          = 8
+	opInternAtom         = 16
+	opChangeProperty     = 18
+	opOpenFont           = 45
+	opCreateGC           = 55
+	opPolyFillRectangle  = 70
+	opPolyFillArc        = 71
+	opImageText8         = 76
+	opGetModifierMapping = 119
 )
 
 // Event and reply kinds (first byte with the SendEvent bit cleared).
@@ -270,9 +271,41 @@ func encodeImageText8(d, gc uint32, x, y int16, s string) []byte {
 	return appendPadded(b, []byte(s))
 }
 
+// encodeGetModifierMapping builds a GetModifierMapping request, which has
+// no body.
+func encodeGetModifierMapping() []byte {
+	return request(opGetModifierMapping, 0, 4)
+}
+
+var errModMapTruncated = errors.New("x11: truncated modifier mapping reply")
+
+// parseModifierMapping decodes a full GetModifierMapping reply and returns
+// the set of keycodes bound to any of the eight modifiers. Unused slots
+// (keycode 0) are left out.
+func parseModifierMapping(b []byte) (map[uint8]bool, error) {
+	if len(b) < 32 {
+		return nil, errModMapTruncated
+	}
+	if b[0] != kindReply {
+		return nil, fmt.Errorf("x11: get modifier mapping: X error %d", b[1])
+	}
+	n := 8 * int(b[1])
+	if len(b) < 32+n {
+		return nil, errModMapTruncated
+	}
+	set := make(map[uint8]bool)
+	for _, k := range b[32 : 32+n] {
+		if k != 0 {
+			set[k] = true
+		}
+	}
+	return set, nil
+}
+
 // event is the decoded subset of a 32-byte event, error or reply header.
 type event struct {
 	kind              uint8
+	detail            uint8 // KeyPress keycode
 	width, height     uint16
 	atom              uint32
 	errCode, errMajor uint8
@@ -285,6 +318,8 @@ func decodeEvent(b [32]byte) event {
 	switch e.kind {
 	case kindError:
 		e.errCode, e.errMajor = b[1], b[10]
+	case kindKeyPress:
+		e.detail = b[1]
 	case kindConfigureNotify:
 		e.width, e.height = le.Uint16(b[20:]), le.Uint16(b[22:])
 	case kindClientMessage:
