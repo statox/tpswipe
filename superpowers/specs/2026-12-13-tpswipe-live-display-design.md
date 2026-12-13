@@ -1,7 +1,7 @@
 # tpswipe live display - design
 
 Date: 2026-12-13
-Status: draft, awaiting approval (builder check done)
+Status: approved 2026-12-13
 Base spec: `superpowers/specs/2026-12-13-tpswipe-design.md` (approved, implemented)
 
 ## Intent
