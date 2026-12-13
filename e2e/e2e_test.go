@@ -37,7 +37,7 @@ func TestMain(m *testing.M) {
 
 const fakeLibinput = `#!/bin/sh
 cat "$TPSWIPE_FIXTURE"
-if [ -n "$TPSWIPE_HOLD" ]; then sleep 30; fi
+if [ -n "$TPSWIPE_HOLD" ]; then echo $$ > "$TPSWIPE_HOLD"; exec sleep 30; fi
 `
 
 type env struct {
@@ -168,7 +168,7 @@ func TestServeSIGTERM(t *testing.T) {
 	e := setup(t, "host-capture.txt", "")
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	cmd, stderr := e.command(ctx, []string{"TPSWIPE_HOLD=1"}, "serve", "--config", e.config)
+	cmd, stderr := e.command(ctx, []string{"TPSWIPE_HOLD=" + filepath.Join(e.dir, "libinput.pid")}, "serve", "--config", e.config)
 	must(t, cmd.Start())
 
 	deadline := time.Now().Add(5 * time.Second)
@@ -189,5 +189,32 @@ func TestServeSIGTERM(t *testing.T) {
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("tpswipe did not exit within 5s of SIGTERM")
+	}
+}
+
+// systemd's default KillMode=control-group sends SIGTERM to every process in
+// the unit, in no particular order. libinput dying first must still be a
+// clean exit.
+func TestServeSIGTERMLibinputFirst(t *testing.T) {
+	e := setup(t, "host-capture.txt", "")
+	pidFile := filepath.Join(e.dir, "libinput.pid")
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	cmd, stderr := e.command(ctx, []string{"TPSWIPE_HOLD=" + pidFile}, "serve", "--config", e.config)
+	must(t, cmd.Start())
+	for len(e.actionsRun()) < 4 {
+		time.Sleep(10 * time.Millisecond)
+	}
+	data, err := os.ReadFile(pidFile)
+	must(t, err)
+	var pid int
+	_, err = fmt.Sscan(string(data), &pid)
+	must(t, err)
+
+	must(t, syscall.Kill(pid, syscall.SIGTERM))
+	time.Sleep(20 * time.Millisecond)
+	must(t, cmd.Process.Signal(syscall.SIGTERM))
+	if err := cmd.Wait(); err != nil {
+		t.Fatalf("exit: %v, want 0\n%s", err, stderr)
 	}
 }

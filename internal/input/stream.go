@@ -77,11 +77,41 @@ func (c Command) Run(ctx context.Context, out chan<- Event) error {
 	if msg := strings.TrimSpace(stderr.String()); msg != "" {
 		c.Log.Warn("libinput stderr", "output", msg)
 	}
-	if ctx.Err() != nil {
+	if ctx.Err() != nil || (killedBySignal(waitErr) && shutdownFollows(ctx)) {
 		return nil
 	}
 	if err := errors.Join(readErr, waitErr); err != nil {
 		return fmt.Errorf("%w: %v", ErrStreamEnded, err)
 	}
 	return ErrStreamEnded
+}
+
+// shutdownGrace is how long to wait for our own shutdown after libinput was
+// killed by a signal. systemd's default KillMode signals every process in the
+// unit, so libinput can die just before tpswipe handles its own SIGTERM.
+const shutdownGrace = 500 * time.Millisecond
+
+func shutdownFollows(ctx context.Context) bool {
+	select {
+	case <-ctx.Done():
+		return true
+	case <-time.After(shutdownGrace):
+		return false
+	}
+}
+
+func killedBySignal(err error) bool {
+	var exitErr *exec.ExitError
+	if !errors.As(err, &exitErr) {
+		return false
+	}
+	ws, ok := exitErr.Sys().(syscall.WaitStatus)
+	if !ok || !ws.Signaled() {
+		return false
+	}
+	switch ws.Signal() {
+	case syscall.SIGTERM, syscall.SIGINT, syscall.SIGHUP:
+		return true
+	}
+	return false
 }

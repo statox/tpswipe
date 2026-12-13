@@ -88,3 +88,24 @@ func TestCommandCancelKillsProcessGroup(t *testing.T) {
 		t.Fatal("Run did not return within 3s of cancel")
 	}
 }
+
+// Under systemd's default KillMode, libinput and tpswipe get SIGTERM together:
+// libinput may die before our own signal handler cancels ctx.
+func TestCommandLibinputKilledBeforeCancelIsClean(t *testing.T) {
+	libinput := writeExec(t, t.TempDir(), "libinput", `kill -TERM $$`)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	time.AfterFunc(100*time.Millisecond, cancel)
+	err := Command{LibinputPath: libinput, Device: "/dev/null", Log: discard}.Run(ctx, make(chan Event, 1))
+	if err != nil {
+		t.Errorf("err = %v, want nil when shutdown follows libinput's SIGTERM", err)
+	}
+}
+
+func TestCommandLibinputKilledWithoutShutdownIsStreamEnd(t *testing.T) {
+	libinput := writeExec(t, t.TempDir(), "libinput", `kill -TERM $$`)
+	err := Command{LibinputPath: libinput, Device: "/dev/null", Log: discard}.Run(context.Background(), make(chan Event, 1))
+	if !errors.Is(err, ErrStreamEnded) {
+		t.Errorf("err = %v, want ErrStreamEnded", err)
+	}
+}
